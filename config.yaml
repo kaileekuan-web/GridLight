@@ -1,0 +1,15 @@
+# GridLight runtime config.
+cache:
+  ttl_hours: 24
+http:
+  timeout_s: 20
+  retries: 3
+  backoff_s: 0.6
+search:
+  default_radius_km: 5
+  max_radius_km: 25
+backtest:
+  # Agreement target for the backtest harness (fraction 0-1, e.g. 0.8).
+  # Intentionally UNSET: choose it with your experts. Left null, the script
+  # reports the measured rate and states that no target is configured.
+  target_agreement_rate: null

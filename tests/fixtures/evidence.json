@@ -1,0 +1,14 @@
+{
+  "all_small": [
+    {"id": "E1", "connector": "critical_habitat", "source": "fx", "url": "u", "retrieved_at": "t", "summary": "no CH", "raw": {"metrics": {"units_in_radius": 0, "species_in_radius": 0, "site_inside_unit": 0}}},
+    {"id": "E2", "connector": "nwi", "source": "fx", "url": "u", "retrieved_at": "t", "summary": "few wetlands", "raw": {"metrics": {"wetland_feature_count": 3, "wetland_acres": 5.0, "water_acres": 1.0, "estuarine_marine_acres": 0}}},
+    {"id": "E3", "connector": "fema_nfhl", "source": "fx", "url": "u", "retrieved_at": "t", "summary": "zone X", "raw": {"metrics": {"site_in_sfha": 0, "site_coastal_zone": 0, "sfha_features_in_radius": 0}}},
+    {"id": "E4", "connector": "historic_stub", "source": "fx", "url": "u", "retrieved_at": "t", "summary": "manual", "manual_required": true, "raw": {"metrics": {}}}
+  ],
+  "coastal_inside_ch": [
+    {"id": "E1", "connector": "critical_habitat", "source": "fx", "url": "u", "retrieved_at": "t", "summary": "inside CH", "raw": {"metrics": {"units_in_radius": 2, "species_in_radius": 1, "site_inside_unit": 1}}},
+    {"id": "E2", "connector": "nwi", "source": "fx", "url": "u", "retrieved_at": "t", "summary": "lots of estuarine", "raw": {"metrics": {"wetland_feature_count": 600, "wetland_acres": 9000.0, "water_acres": 2500.0, "estuarine_marine_acres": 800}}},
+    {"id": "E3", "connector": "fema_nfhl", "source": "fx", "url": "u", "retrieved_at": "t", "summary": "VE", "raw": {"metrics": {"site_in_sfha": 1, "site_coastal_zone": 1, "sfha_features_in_radius": 30}}},
+    {"id": "E4", "connector": "historic_stub", "source": "fx", "url": "u", "retrieved_at": "t", "summary": "manual", "manual_required": true, "raw": {"metrics": {}}}
+  ]
+}

@@ -1,0 +1,129 @@
+# GridLight issue configuration.
+#
+# TODO: Replace this seed list with the official 17 Category 2 issues from the
+#       NRC's GEIS for license renewal / new reactors (NUREG-2249). The six areas
+#       below are a PLACEHOLDER SEED, not the NRC's list.
+#
+# !!! ALL THRESHOLDS BELOW ARE PLACEHOLDERS FOR EXPERT REVIEW. They are not
+# !!! regulatory values, not calibrated, and not validated against NRC findings.
+#
+# How grading works (see app/rules.py):
+#   - Each rule reads one metric "<connector>.<name>" from evidence.
+#   - Rule level: Large if value >= large_at, else Moderate if value >= moderate_at, else Small.
+#   - The issue grade is the HIGHEST level across rules that had data.
+#   - If no rule had data (or only DEMO/manual evidence has no metrics): "Not assessed: data gap".
+#   - `derived` issues grade from the other issues' results instead of connector metrics.
+
+next_step_by_grade:          # PLACEHOLDER mapping, for expert review
+  Small: "Data sufficient"
+  Moderate: "Fill data gap"
+  Large: "Full study"
+not_assessed_next_step: "Fill data gap"
+
+issues:
+  - id: te_species_habitat
+    name: Threatened and endangered species and habitat
+    connectors: [critical_habitat]
+    rules:   # PLACEHOLDER thresholds
+      - metric: critical_habitat.site_inside_unit
+        moderate_at: 1000   # never reached by a 0/1 flag
+        large_at: 1         # site point inside designated critical habitat
+      - metric: critical_habitat.units_in_radius
+        moderate_at: 1      # any critical-habitat feature within radius
+        large_at: 5
+    evidence_needed:
+      - IPaC official species list for the site footprint
+      - Critical habitat overlap with the footprint, not only the search radius
+      - Section 7 consultation status
+    expert_notes: >-
+      Critical habitat polygons are one slice of species evidence; absence does not
+      mean no listed species. An IPaC list and ESA Section 7 process are needed.
+    cost_delay:
+      Moderate: "Possible additional species surveys; schedule effect not estimated."
+      Large: "Likely formal consultation and/or biological assessment; schedule effect not estimated."
+
+  - id: essential_fish_habitat
+    name: Essential fish habitat
+    connectors: [nwi]
+    rules:   # PLACEHOLDER thresholds; NWI estuarine/marine acres are only a PROXY
+      - metric: nwi.estuarine_marine_acres
+        moderate_at: 10
+        large_at: 500
+    evidence_needed:
+      - NOAA Essential Fish Habitat Mapper designations
+      - Intake/discharge location relative to designated EFH
+    expert_notes: >-
+      No NOAA EFH connector exists yet. Estuarine/marine NWI acreage is a crude
+      proxy for nearby marine habitat, not an EFH designation. Treat as indicative only.
+    cost_delay:
+      Moderate: "Possible EFH assessment; schedule effect not estimated."
+      Large: "Likely EFH consultation with NMFS; schedule effect not estimated."
+
+  - id: surface_water_quality
+    name: Surface water quality
+    connectors: [nwi, fema_nfhl]
+    rules:   # PLACEHOLDER thresholds; proxies for surface-water exposure only
+      - metric: nwi.water_acres
+        moderate_at: 100
+        large_at: 2000
+      - metric: nwi.wetland_feature_count
+        moderate_at: 50
+        large_at: 500
+    evidence_needed:
+      - State water-quality standards and impaired-waters (303(d)) status
+      - Discharge/withdrawal design and permit data
+    expert_notes: >-
+      Mapped water and wetland extent indicates exposure only. It says nothing
+      about water quality itself. Impaired-waters data is not yet connected.
+    cost_delay:
+      Moderate: "Possible added monitoring/permitting data needs; schedule effect not estimated."
+      Large: "Possible detailed water-quality study; schedule effect not estimated."
+
+  - id: historic_cultural
+    name: Historic and cultural resources
+    connectors: [historic_stub]
+    rules: []   # no automated data: always a data gap until manual evidence is entered
+    evidence_needed:
+      - NRHP listings and eligibility within the area of potential effect
+      - State/Tribal historic preservation office consultation records
+    expert_notes: >-
+      Manual evidence required. No automated connector exists in this MVP.
+    cost_delay:
+      Moderate: "Possible survey and consultation; schedule effect not estimated."
+      Large: "Possible adverse-effect resolution; schedule effect not estimated."
+
+  - id: climate_change
+    name: Climate change impacts
+    connectors: [fema_nfhl]
+    rules:   # PLACEHOLDER thresholds; flood exposure only, no projections used
+      - metric: fema_nfhl.site_in_sfha
+        moderate_at: 1
+        large_at: 1000
+      - metric: fema_nfhl.site_coastal_zone
+        moderate_at: 1000
+        large_at: 1
+    evidence_needed:
+      - Forward-looking sea-level, precipitation and temperature projections
+      - Design-basis flood analysis
+    expert_notes: >-
+      Current FEMA flood zones are historical-risk mapping. They are not climate
+      projections. Treat as a partial indicator only.
+    cost_delay:
+      Moderate: "Possible added flood-hazard analysis; schedule effect not estimated."
+      Large: "Possible coastal-hazard design analysis; schedule effect not estimated."
+
+  - id: cumulative_impacts
+    name: Cumulative impacts
+    connectors: []
+    derived:   # graded from the other issues' results; PLACEHOLDER thresholds
+      count_issues_at_least: Moderate
+      moderate_at: 2
+      large_at: 4
+    evidence_needed:
+      - Inventory of past, present and reasonably foreseeable projects in the region
+    expert_notes: >-
+      Derived only from how many other issues scored Moderate or higher. A real
+      cumulative analysis needs a regional project inventory.
+    cost_delay:
+      Moderate: "Possible expanded cumulative-effects scope; schedule effect not estimated."
+      Large: "Possible expanded cumulative-effects analysis; schedule effect not estimated."

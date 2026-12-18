@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block body %}
+<h1>Screen a candidate site</h1>
+<p>Click the map or enter coordinates, choose a search radius, and generate a draft memo from public data.
+Coverage is United States only.</p>
+<div id="map"></div>
+<form class="panel inline" method="post" action="/run">
+  <label>Latitude<input name="lat" id="lat" type="number" step="any" required value="42.0"></label>
+  <label>Longitude<input name="lon" id="lon" type="number" step="any" required value="-93.6"></label>
+  <label>Radius (km, max {{ search.max_radius_km }})<input name="radius_km" id="radius" type="number" step="any" min="0.1" max="{{ search.max_radius_km }}" required value="{{ search.default_radius_km }}"></label>
+  <button type="submit" onclick="this.textContent='Fetching public data…'">Generate memo</button>
+</form>
+<p class="small">Queries run against live public services and can take 5–20 seconds. If a service is unavailable the memo falls back to clearly labeled DEMO DATA.</p>
+{% endblock %}
+{% block scripts %}
+<script>
+const lat=document.getElementById('lat'), lon=document.getElementById('lon'), rad=document.getElementById('radius');
+const map=L.map('map').setView([39.5,-98.35],4);
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:18,attribution:'&copy; OpenStreetMap contributors'}).addTo(map);
+let marker=null, circle=null;
+function draw(){const a=parseFloat(lat.value), o=parseFloat(lon.value), r=parseFloat(rad.value);
+  if(isNaN(a)||isNaN(o)) return;
+  if(marker) {marker.setLatLng([a,o]);} else {marker=L.marker([a,o]).addTo(map);}
+  if(circle) map.removeLayer(circle);
+  if(!isNaN(r)) circle=L.circle([a,o],{radius:r*1000,color:'#0B4A36',fillColor:'#D4EADF',fillOpacity:.4}).addTo(map);}
+map.on('click',e=>{lat.value=e.latlng.lat.toFixed(5); lon.value=e.latlng.lng.toFixed(5); draw();});
+[lat,lon,rad].forEach(el=>el.addEventListener('input',draw)); draw();
+if(marker) map.setView(marker.getLatLng(),9);
+</script>
+{% endblock %}

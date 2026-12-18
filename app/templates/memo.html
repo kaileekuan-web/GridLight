@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+{% block title %}Site memo #{{ run.id }}{% endblock %}
+{% macro ev_item(e) %}
+<div class="evidence"><strong>{{ e.id }}</strong> · {{ e.source }}{% if e.is_demo %} <span class="badge demo">DEMO DATA</span>{% endif %}{% if e.manual_required %} <span class="badge gap">manual evidence required</span>{% endif %}<br>
+{{ e.summary }}<br><span class="small">Retrieved {{ e.retrieved_at }} · <a href="{{ e.url }}">{{ e.url }}</a></span></div>
+{% endmacro %}
+{% block body %}
+{% if run.status != 'approved' %}<div class="watermark">DRAFT</div>{% endif %}
+<h1>Site Environmental Screening Memo</h1>
+{% if run.status == 'approved' %}
+<div class="banner ok"><strong>Approved</strong> by {{ run.reviewer }} on {{ run.approved_at }}.{% if run.comments %} Reviewer comments: {{ run.comments }}{% endif %}</div>
+{% else %}
+<div class="banner"><strong>DRAFT. Not expert-reviewed.</strong> Grades come from placeholder thresholds and are not final until a reviewer approves this memo.</div>
+{% endif %}
+{% if memo.uses_demo %}<div class="banner"><strong>DEMO DATA in use.</strong> At least one live data source failed. Items marked DEMO DATA are illustrative placeholders, not real measurements.</div>{% endif %}
+
+<h2>1. Site summary</h2>
+<div class="panel">
+Memo #{{ run.id }} · generated {{ memo.generated_at }}<br>
+Location: <strong>{{ memo.site.lat }}, {{ memo.site.lon }}</strong> · search radius <strong>{{ memo.site.radius_km }} km</strong>{% if site %} · saved site “{{ site.name }}”{% endif %}<br>
+Result: {{ memo.counts.Small }} Small · {{ memo.counts.Moderate }} Moderate · {{ memo.counts.Large }} Large · {{ memo.counts['Not assessed'] }} not assessed
+</div>
+<div id="minimap"></div>
+
+{% if diff is not none %}
+<h2>Changes since previous run (memo #{{ prev.id }}, {{ prev.memo.generated_at }})</h2>
+{% if not diff.has_changes %}<p>No changes in evidence or grades.</p>{% else %}
+{% if diff.changed_grades %}<p><strong>Changed grades</strong></p><ul class="plain">{% for c in diff.changed_grades %}<li>{{ c.issue }}: {{ c.from }} → {{ c.to }}</li>{% endfor %}</ul>{% endif %}
+{% if diff.new_evidence %}<p><strong>New evidence</strong></p><ul class="plain">{% for e in diff.new_evidence %}<li>{{ e.id }} {{ e.source }}: {{ e.summary }}</li>{% endfor %}</ul>{% endif %}
+{% if diff.removed_evidence %}<p><strong>No longer present</strong></p><ul class="plain">{% for e in diff.removed_evidence %}<li>{{ e.source }}: {{ e.summary }}</li>{% endfor %}</ul>{% endif %}
+{% endif %}{% endif %}
+
+<h2>2. Issue table</h2>
+<table><tr><th>Issue</th><th>Grade</th><th>Next step</th><th>Evidence</th></tr>
+{% for i in memo.issues %}<tr><td>{{ i.name }}</td>
+<td>{% if i.grade %}<span class="badge {{ i.grade }}">{{ i.grade }}</span>{% else %}<span class="badge gap">{{ i.label }}</span>{% endif %}{% if i.uses_demo %} <span class="badge demo">DEMO DATA</span>{% endif %}</td>
+<td>{{ i.next_step }}</td><td>{{ i.evidence_ids | join(', ') if i.evidence_ids else '—' }}</td></tr>{% endfor %}
+</table>
+<p class="small">Grades and next steps use PLACEHOLDER thresholds pending expert review (see issues.yaml).</p>
+
+<h2>3. Evidence by issue</h2>
+{% for i in memo.issues %}
+<h3>{{ i.name }} — {{ i.label }}</h3>
+{% if i.triggers %}<p class="small"><strong>Rule trace</strong></p><ul class="plain small">{% for t in i.triggers %}<li>{{ t }}</li>{% endfor %}</ul>{% endif %}
+{% for eid in i.evidence_ids %}{{ ev_item(ev[eid]) }}{% endfor %}
+{% set extra = i.related_evidence_ids | reject('in', i.evidence_ids) | list %}
+{% if extra %}<p class="small">Related evidence not used for grading:</p>{% for eid in extra %}{{ ev_item(ev[eid]) }}{% endfor %}{% endif %}
+{% if not i.evidence_ids and not extra %}<p class="small">No evidence retrieved.</p>{% endif %}
+<p class="small"><strong>Expert notes:</strong> {{ i.expert_notes }}</p>
+{% endfor %}
+
+<h2>4. Data gaps</h2>
+{% if memo.data_gaps %}<ul class="plain">{% for g in memo.data_gaps %}<li>{{ g }}</li>{% endfor %}</ul>{% else %}<p>No automated data gaps detected.</p>{% endif %}
+<p class="small"><strong>Evidence an expert still needs (all issues):</strong></p>
+<ul class="plain small">{% for i in memo.issues %}{% for n in i.evidence_needed %}<li>{{ i.name }}: {{ n }}</li>{% endfor %}{% endfor %}</ul>
+
+<h2>5. Cost and delay flags</h2>
+{% if memo.cost_delay_flags %}<table><tr><th>Issue</th><th>Grade</th><th>Flag</th></tr>
+{% for f in memo.cost_delay_flags %}<tr><td>{{ f.issue }}</td><td>{{ f.grade }}</td><td>{{ f.flag }} Next step: {{ f.next_step }}.</td></tr>{% endfor %}</table>
+<p class="small">Qualitative flags only. No cost or schedule figures are estimated.</p>
+{% else %}<p>No flags raised (no issue graded Moderate or Large).</p>{% endif %}
+
+{% if run.status != 'approved' %}
+<div class="panel noprint"><h3>Expert review</h3>
+<form method="post" action="/memo/{{ run.id }}/approve" class="inline">
+<label>Reviewer name<input name="reviewer" required></label>
+<label style="flex:1">Comments<input name="comments"></label>
+<button>Approve memo</button></form></div>
+{% endif %}
+{% if not run.site_id %}
+<div class="panel noprint"><form method="post" action="/memo/{{ run.id }}/save-site" class="inline">
+<label>Save this site for monitoring<input name="name" required placeholder="Site name"></label><button class="secondary">Save site</button></form></div>
+{% else %}
+<div class="panel noprint"><form method="post" action="/sites/{{ run.site_id }}/rerun"><button class="secondary">Re-run this site</button></form></div>
+{% endif %}
+<p class="noprint"><button class="secondary" onclick="window.print()">Print / save as PDF</button></p>
+
+<p class="disclaimer">{{ memo.disclaimer }}{% if run.status != 'approved' %} Not expert-reviewed.{% endif %}</p>
+{% endblock %}
+{% block scripts %}
+<script>
+const m=L.map('minimap',{scrollWheelZoom:false}).setView([{{ memo.site.lat }},{{ memo.site.lon }}],10);
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:18,attribution:'&copy; OpenStreetMap contributors'}).addTo(m);
+L.marker([{{ memo.site.lat }},{{ memo.site.lon }}]).addTo(m);
+const c=L.circle([{{ memo.site.lat }},{{ memo.site.lon }}],{radius:{{ memo.site.radius_km }}*1000,color:'#0B4A36',fillColor:'#D4EADF',fillOpacity:.4}).addTo(m);
+m.fitBounds(c.getBounds());
+</script>
+{% endblock %}

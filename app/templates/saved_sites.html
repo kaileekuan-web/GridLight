@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block body %}
+<h1>Saved sites</h1>
+<p class="small">Re-running a saved site creates a new memo and shows what changed since the previous run.</p>
+{% if not sites %}<p>No saved sites yet. Generate a memo, then use “Save this site” on the memo page.</p>{% else %}
+<table><tr><th>Name</th><th>Lat, Lon</th><th>Radius</th><th>Runs</th><th></th></tr>
+{% for s in sites %}<tr><td>{{ s.name }}</td><td>{{ s.lat }}, {{ s.lon }}</td><td>{{ s.radius_km }} km</td><td>{{ s.n_runs }}</td>
+<td><a href="/memo/{{ s.last_run }}">Latest memo</a>
+<form method="post" action="/sites/{{ s.id }}/rerun" style="display:inline"><button class="secondary">Re-run</button></form></td></tr>{% endfor %}
+</table>{% endif %}
+{% endblock %}
