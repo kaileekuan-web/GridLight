@@ -58,6 +58,11 @@ class IssueResult:
     evidence_needed: list[str] = field(default_factory=list)
     expert_notes: str = ""
     cost_delay_flag: str = ""
+    nrc_section: str = ""
+    phase: str = ""
+    applicant_provided: bool = False
+    min_next_step: str = ""
+    cost_delay: dict[str, str] = field(default_factory=dict)  # grade -> qualitative flag
     related_evidence_ids: list[str] = field(default_factory=list)  # all evidence from this issue's connectors, incl. non-gradable
 
     def to_dict(self) -> dict[str, Any]:

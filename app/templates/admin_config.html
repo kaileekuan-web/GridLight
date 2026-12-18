@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block body %}
+<h1>Grading thresholds</h1>
+{% if error %}<div class="banner">{{ error }}</div>{% endif %}
+<div class="banner"><strong>Version {{ version }} is active</strong> (saved {{ meta.created_at }} by {{ meta.author }}: {{ meta.note }}).
+All thresholds are placeholders until your experts change them. Saving creates a new version. Old memos keep the version that graded them.</div>
+<form method="post" action="/admin/config">
+{% for i in cfg.issues %}{% if i.rules or i.derived %}
+<h3>{{ i.name }} <span class="small">(NUREG-2249 §{{ i.nrc_section }})</span></h3>
+<table><tr><th>Metric</th><th>Moderate at ≥</th><th>Large at ≥</th></tr>
+{% for r in i.rules %}<tr><td>{{ r.metric }}</td>
+<td><input type="number" step="any" name="t|{{ i.id }}|{{ loop.index0 }}|moderate_at" value="{{ r.moderate_at if r.moderate_at is not none }}"></td>
+<td><input type="number" step="any" name="t|{{ i.id }}|{{ loop.index0 }}|large_at" value="{{ r.large_at if r.large_at is not none }}"></td></tr>{% endfor %}
+{% if i.derived %}<tr><td>count of other graded issues at {{ i.derived.count_issues_at_least }} or higher</td>
+<td><input type="number" step="any" name="t|{{ i.id }}|d|moderate_at" value="{{ i.derived.moderate_at }}"></td>
+<td><input type="number" step="any" name="t|{{ i.id }}|d|large_at" value="{{ i.derived.large_at }}"></td></tr>{% endif %}
+</table>{% endif %}{% endfor %}
+<div class="panel"><label>Change note (required, e.g. who agreed and why)<input name="note" required style="width:100%"></label><br><button>Save as new version</button></div>
+</form>
+<h2>Version history</h2>
+<table><tr><th>Version</th><th>Saved (UTC)</th><th>By</th><th>Note</th></tr>
+{% for v in versions %}<tr><td>{{ v.id }}</td><td>{{ v.created_at }}</td><td>{{ v.author }}</td><td>{{ v.note }}</td></tr>{% endfor %}</table>
+{% endblock %}

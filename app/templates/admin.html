@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block body %}
+<h1>Admin</h1>
+{% if error %}<div class="banner">{{ error }}</div>{% endif %}
+<p><a class="btn" href="/admin/config">Edit grading thresholds (versioned)</a></p>
+<h2>Users</h2>
+<table><tr><th>Username</th><th>Name</th><th>Role</th><th>Active</th><th></th></tr>
+{% for u in users %}<tr><td>{{ u.username }}</td><td>{{ u.display_name }}</td><td>{{ u.role }}</td><td>{{ 'yes' if u.active else 'no' }}</td>
+<td>{% if u.id != user.id %}<form method="post" action="/admin/users/{{ u.id }}/active" style="display:inline"><input type="hidden" name="active" value="{{ 0 if u.active else 1 }}"><button class="secondary">{{ 'Deactivate' if u.active else 'Reactivate' }}</button></form>{% endif %}</td></tr>{% endfor %}</table>
+<form method="post" action="/admin/users" class="panel inline">
+<label>Username<input name="username" required></label><label>Display name<input name="display_name" required></label>
+<label>Password (10+ chars)<input name="password" type="password" minlength="10" required></label>
+<label>Role<select name="role"><option>reviewer</option><option>admin</option></select></label><button>Add user</button></form>
+<h2>Recent audit events</h2>
+<table><tr><th>Time (UTC)</th><th>Actor</th><th>Action</th><th>Memo</th><th>Detail</th></tr>
+{% for a in audit %}<tr><td>{{ a.ts }}</td><td>{{ a.actor }}</td><td>{{ a.action }}</td><td>{{ a.run_id or '' }}</td><td>{{ a.detail }}</td></tr>{% endfor %}</table>
+{% endblock %}

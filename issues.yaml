@@ -1,129 +1,329 @@
-# GridLight issue configuration.
+# GridLight issue configuration: the 17 Category 2 issues of NUREG-2249.
 #
-# TODO: Replace this seed list with the official 17 Category 2 issues from the
-#       NRC's GEIS for license renewal / new reactors (NUREG-2249). The six areas
-#       below are a PLACEHOLDER SEED, not the NRC's list.
+# SOURCE: NRC, "Generic Environmental Impact Statement for Licensing of New Nuclear Reactors -
+#   Final Report" (NUREG-2249), Table 4-1 "Summary of Findings and Mitigation": the rows with
+#   Category = 2 and finding "Undetermined". Issue names and section numbers below are copied from
+#   that table (https://www.nrc.gov/docs/ML2532/ML25324A130.pdf). The GEIS gives NO thresholds for
+#   Category 2 issues; it says each needs a project-specific analysis.
 #
-# !!! ALL THRESHOLDS BELOW ARE PLACEHOLDERS FOR EXPERT REVIEW. They are not
-# !!! regulatory values, not calibrated, and not validated against NRC findings.
+# !!! EVERY THRESHOLD AND NEXT-STEP MAPPING BELOW IS A PLACEHOLDER FOR EXPERT REVIEW. They are NOT
+# !!! NRC values, not calibrated, and not validated. Experts edit them in the admin page, which
+# !!! creates a new versioned config; this file is only the seed for version 1.
 #
-# How grading works (see app/rules.py):
-#   - Each rule reads one metric "<connector>.<name>" from evidence.
-#   - Rule level: Large if value >= large_at, else Moderate if value >= moderate_at, else Small.
-#   - The issue grade is the HIGHEST level across rules that had data.
-#   - If no rule had data (or only DEMO/manual evidence has no metrics): "Not assessed: data gap".
-#   - `derived` issues grade from the other issues' results instead of connector metrics.
+# Grading (app/rules.py): each rule reads one metric "<connector>.<name>" from evidence.
+#   Large if value >= large_at, else Moderate if value >= moderate_at, else Small. The issue grade is
+#   the highest level across rules that had data. No rule with data => "Not assessed: data gap".
+#   `derived` issues grade from the other issues' results. `applicant_provided` issues have no
+#   public data source and are always "Not assessed: data gap".
+#   `min_next_step`: even a Small grade cannot go below this step (the data only covers part of the issue).
 
-next_step_by_grade:          # PLACEHOLDER mapping, for expert review
+next_step_by_grade:          # PLACEHOLDER mapping
   Small: "Data sufficient"
   Moderate: "Fill data gap"
   Large: "Full study"
 not_assessed_next_step: "Fill data gap"
 
+x-templates:
+  esa_rules: &esa_rules      # PLACEHOLDER thresholds
+    - metric: critical_habitat.site_inside_unit
+      moderate_at: 1000      # never reached by a 0/1 flag
+      large_at: 1            # site point inside designated critical habitat
+    - metric: critical_habitat.units_in_radius
+      moderate_at: 1
+      large_at: 5
+  esa_need: &esa_need
+    - IPaC official species list for the site footprint
+    - Critical habitat overlap with the footprint, not only the search radius
+    - ESA Section 7 consultation status
+  esa_note: &esa_note >-
+    Critical habitat polygons are one slice of species evidence. Absence does not mean no listed
+    species. An IPaC list and ESA Section 7 process are still needed (no public IPaC API is wired in).
+  aquatic_rules: &aquatic_rules   # PLACEHOLDER thresholds
+    - metric: noaa_efh.site_in_efh
+      moderate_at: 1000
+      large_at: 1
+    - metric: noaa_efh.efh_features_in_radius
+      moderate_at: 1
+      large_at: 15
+    - metric: noaa_efh.hapc_features_in_radius
+      moderate_at: 1000
+      large_at: 1
+    - metric: critical_habitat.units_in_radius
+      moderate_at: 1
+      large_at: 5
+  aquatic_need: &aquatic_need
+    - NOAA EFH Mapper check (authoritative designations) and NMFS consultation status
+    - IPaC / NMFS species list for aquatic species
+    - Intake and discharge locations relative to EFH
+  nrhp_rules: &nrhp_rules         # PLACEHOLDER thresholds
+    - metric: nps_nrhp.site_inside_boundary
+      moderate_at: 1000
+      large_at: 1
+    - metric: nps_nrhp.nhl_in_radius
+      moderate_at: 1
+      large_at: 3
+    - metric: nps_nrhp.nrhp_listed_in_radius
+      moderate_at: 1
+      large_at: 10
+  hist_need: &hist_need
+    - State and Tribal Historic Preservation Officer consultation (NHPA Section 106, 36 CFR Part 800)
+    - Survey of the area of potential effect (NRHP excludes unsurveyed and restricted resources)
+  hist_note: &hist_note >-
+    NRHP covers only public, non-sensitive listed properties. Section 106 consultation with
+    State and Tribal Historic Preservation Officers is always required and is manual here.
+
 issues:
-  - id: te_species_habitat
-    name: Threatened and endangered species and habitat
-    connectors: [critical_habitat]
-    rules:   # PLACEHOLDER thresholds
-      - metric: critical_habitat.site_inside_unit
-        moderate_at: 1000   # never reached by a 0/1 flag
-        large_at: 1         # site point inside designated critical habitat
-      - metric: critical_habitat.units_in_radius
-        moderate_at: 1      # any critical-habitat feature within radius
+  # ---- Water resources ----
+  - id: surface_water_quality_ops
+    name: Surface Water Quality Degradation Due to Chemical and Thermal Discharges
+    nrc_section: "3.4.2.2.7"
+    phase: Operation
+    connectors: [epa_attains, nwi]
+    rules:                   # PLACEHOLDER thresholds. State-reported impairment near the site is an exposure signal only.
+      - metric: epa_attains.on_303d_list_in_radius
+        moderate_at: 1
         large_at: 5
+      - metric: epa_attains.impaired_units_in_radius
+        moderate_at: 1
+        large_at: 10
+    min_next_step: "Fill data gap"
     evidence_needed:
-      - IPaC official species list for the site footprint
-      - Critical habitat overlap with the footprint, not only the search radius
-      - Section 7 consultation status
+      - State effluent limits and mixing-zone requirements
+      - Discharge design and thermal/chemical plume analysis
     expert_notes: >-
-      Critical habitat polygons are one slice of species evidence; absence does not
-      mean no listed species. An IPaC list and ESA Section 7 process are needed.
+      NUREG-2249 found a generic analysis impossible because State effluent limits vary and a mixing
+      zone may be required. Nearby impaired waters indicate exposure only. They say nothing about this
+      project's discharge. NWI wetland evidence is shown for context and is not used for grading.
+    cost_delay:
+      Moderate: "Possible added water-quality and discharge analysis; schedule effect not estimated."
+      Large: "Possible detailed discharge-plume and water-quality study; schedule effect not estimated."
+
+  # ---- Terrestrial ecology ----
+  - id: te_terrestrial_construction
+    name: Important Species and Habitats - Resources Regulated under the ESA (Construction, terrestrial)
+    nrc_section: "3.5.2.1.6.1"
+    phase: Construction
+    connectors: [critical_habitat]
+    rules: *esa_rules
+    min_next_step: "Fill data gap"
+    evidence_needed: *esa_need
+    expert_notes: *esa_note
     cost_delay:
       Moderate: "Possible additional species surveys; schedule effect not estimated."
       Large: "Likely formal consultation and/or biological assessment; schedule effect not estimated."
 
-  - id: essential_fish_habitat
-    name: Essential fish habitat
-    connectors: [nwi]
-    rules:   # PLACEHOLDER thresholds; NWI estuarine/marine acres are only a PROXY
-      - metric: nwi.estuarine_marine_acres
-        moderate_at: 10
-        large_at: 500
-    evidence_needed:
-      - NOAA Essential Fish Habitat Mapper designations
-      - Intake/discharge location relative to designated EFH
+  - id: te_terrestrial_operation
+    name: Important Species and Habitats - Resources Regulated under the ESA (Operation, terrestrial)
+    nrc_section: "3.5.2.2.10.1"
+    phase: Operation
+    connectors: [critical_habitat]
+    rules: *esa_rules
+    min_next_step: "Fill data gap"
+    evidence_needed: *esa_need
+    expert_notes: *esa_note
+    cost_delay:
+      Moderate: "Possible additional species surveys; schedule effect not estimated."
+      Large: "Likely formal consultation and/or biological assessment; schedule effect not estimated."
+
+  # ---- Aquatic ecology ----
+  - id: aquatic_esa_msa_construction
+    name: Important Species and Habitats - Resources Regulated under the ESA and Magnuson-Stevens Act (Construction, aquatic)
+    nrc_section: "3.6.2.1.4.1"
+    phase: Construction
+    connectors: [noaa_efh, critical_habitat]
+    rules: *aquatic_rules
+    min_next_step: "Fill data gap"
+    evidence_needed: *aquatic_need
     expert_notes: >-
-      No NOAA EFH connector exists yet. Estuarine/marine NWI acreage is a crude
-      proxy for nearby marine habitat, not an EFH designation. Treat as indicative only.
+      EFH polygons come from a secondary EPA copy of NOAA data. Confirm in NOAA's EFH Mapper. EFH
+      presence is an exposure signal, not an impact finding.
     cost_delay:
       Moderate: "Possible EFH assessment; schedule effect not estimated."
-      Large: "Likely EFH consultation with NMFS; schedule effect not estimated."
+      Large: "Likely EFH and/or ESA consultation with NMFS; schedule effect not estimated."
 
-  - id: surface_water_quality
-    name: Surface water quality
-    connectors: [nwi, fema_nfhl]
-    rules:   # PLACEHOLDER thresholds; proxies for surface-water exposure only
-      - metric: nwi.water_acres
-        moderate_at: 100
-        large_at: 2000
-      - metric: nwi.wetland_feature_count
-        moderate_at: 50
-        large_at: 500
+  - id: aquatic_thermal_ops
+    name: Thermal impacts on aquatic biota
+    nrc_section: "3.6.2.2.7"
+    phase: Operation
+    connectors: [noaa_efh]
+    rules: []                # needs the applicant's discharge plume analysis; no public data
     evidence_needed:
-      - State water-quality standards and impaired-waters (303(d)) status
-      - Discharge/withdrawal design and permit data
+      - Discharge plume analysis (NUREG-2249 Section 3.4)
+      - Aquatic biota potentially present
     expert_notes: >-
-      Mapped water and wetland extent indicates exposure only. It says nothing
-      about water quality itself. Impaired-waters data is not yet connected.
+      NUREG-2249: staff must first review the discharge plume analysis and the aquatic biota present.
+      No public data source can substitute. EFH evidence is shown for context only.
     cost_delay:
-      Moderate: "Possible added monitoring/permitting data needs; schedule effect not estimated."
-      Large: "Possible detailed water-quality study; schedule effect not estimated."
+      Moderate: "Possible thermal-effects study; schedule effect not estimated."
+      Large: "Possible detailed thermal-effects study; schedule effect not estimated."
 
-  - id: historic_cultural
-    name: Historic and cultural resources
-    connectors: [historic_stub]
-    rules: []   # no automated data: always a data gap until manual evidence is entered
+  - id: aquatic_cooling_discharge_ops
+    name: Other effects of cooling-water discharges on aquatic biota
+    nrc_section: "3.6.2.2.8"
+    phase: Operation
+    connectors: [noaa_efh]
+    rules: []                # needs the applicant's discharge plume analysis; no public data
     evidence_needed:
-      - NRHP listings and eligibility within the area of potential effect
-      - State/Tribal historic preservation office consultation records
+      - Discharge plume analysis (NUREG-2249 Section 3.4)
+      - Aquatic biota potentially present
     expert_notes: >-
-      Manual evidence required. No automated connector exists in this MVP.
+      Same basis as thermal impacts: requires the applicant's plume analysis. No public data source.
     cost_delay:
-      Moderate: "Possible survey and consultation; schedule effect not estimated."
+      Moderate: "Possible discharge-effects study; schedule effect not estimated."
+      Large: "Possible detailed discharge-effects study; schedule effect not estimated."
+
+  - id: aquatic_esa_msa_operation
+    name: Important Species and Habitats - Resources Regulated under the ESA and Magnuson-Stevens Act (Operation, aquatic)
+    nrc_section: "3.6.2.2.10.1"
+    phase: Operation
+    connectors: [noaa_efh, critical_habitat]
+    rules: *aquatic_rules
+    min_next_step: "Fill data gap"
+    evidence_needed: *aquatic_need
+    expert_notes: >-
+      EFH polygons come from a secondary EPA copy of NOAA data. Confirm in NOAA's EFH Mapper.
+    cost_delay:
+      Moderate: "Possible EFH assessment; schedule effect not estimated."
+      Large: "Likely EFH and/or ESA consultation with NMFS; schedule effect not estimated."
+
+  # ---- Historic and cultural ----
+  - id: historic_construction
+    name: Construction impacts on historic and cultural resources
+    nrc_section: "3.7.2"
+    phase: Construction
+    connectors: [nps_nrhp, historic_stub]
+    rules: *nrhp_rules
+    min_next_step: "Fill data gap"
+    evidence_needed: *hist_need
+    expert_notes: *hist_note
+    cost_delay:
+      Moderate: "Possible survey and Section 106 consultation; schedule effect not estimated."
       Large: "Possible adverse-effect resolution; schedule effect not estimated."
 
+  - id: historic_operation
+    name: Operation impacts on historic and cultural resources
+    nrc_section: "3.7.2"
+    phase: Operation
+    connectors: [nps_nrhp, historic_stub]
+    rules: *nrhp_rules
+    min_next_step: "Fill data gap"
+    evidence_needed: *hist_need
+    expert_notes: *hist_note
+    cost_delay:
+      Moderate: "Possible survey and Section 106 consultation; schedule effect not estimated."
+      Large: "Possible adverse-effect resolution; schedule effect not estimated."
+
+  # ---- Decommissioning ----
+  - id: decommissioning
+    name: Decommissioning (project-specific review items)
+    nrc_section: "3.16.2"
+    phase: Decommissioning
+    connectors: []
+    rules: []
+    evidence_needed:
+      - Threatened and endangered species review at decommissioning
+      - Offsite land use, aquatic and terrestrial ecology beyond the licensed area, historic resources without a current NRHP evaluation
+    expert_notes: >-
+      Table 4-1 designates decommissioning Category 2 for project-specific review at that time. Nothing can be screened from public data today.
+    cost_delay:
+      Moderate: "Project-specific review at decommissioning; schedule effect not estimated."
+      Large: "Project-specific review at decommissioning; schedule effect not estimated."
+
+  # ---- Across resources ----
   - id: climate_change
-    name: Climate change impacts
+    name: Climate Change Impacts on Environmental Resources
+    nrc_section: "1.3.3.2.2"
+    phase: All
     connectors: [fema_nfhl]
-    rules:   # PLACEHOLDER thresholds; flood exposure only, no projections used
+    rules:                   # PLACEHOLDER thresholds; current flood zones only, no projections
       - metric: fema_nfhl.site_in_sfha
         moderate_at: 1
         large_at: 1000
       - metric: fema_nfhl.site_coastal_zone
         moderate_at: 1000
         large_at: 1
+    min_next_step: "Fill data gap"
     evidence_needed:
       - Forward-looking sea-level, precipitation and temperature projections
       - Design-basis flood analysis
     expert_notes: >-
-      Current FEMA flood zones are historical-risk mapping. They are not climate
-      projections. Treat as a partial indicator only.
+      Current FEMA flood zones are historical-risk mapping, not climate projections. They are a partial
+      indicator only. NUREG-2249 says effects are location-specific and need a project-specific analysis.
     cost_delay:
       Moderate: "Possible added flood-hazard analysis; schedule effect not estimated."
       Large: "Possible coastal-hazard design analysis; schedule effect not estimated."
 
   - id: cumulative_impacts
-    name: Cumulative impacts
+    name: Cumulative Impacts
+    nrc_section: "1.3.2.2.2"
+    phase: All
     connectors: []
-    derived:   # graded from the other issues' results; PLACEHOLDER thresholds
+    derived:                 # graded from the other issues' results; PLACEHOLDER thresholds
       count_issues_at_least: Moderate
-      moderate_at: 2
-      large_at: 4
+      moderate_at: 3
+      large_at: 6
+    min_next_step: "Fill data gap"
     evidence_needed:
-      - Inventory of past, present and reasonably foreseeable projects in the region
+      - Inventory of past, present and reasonably foreseeable actions at and near the site
     expert_notes: >-
-      Derived only from how many other issues scored Moderate or higher. A real
-      cumulative analysis needs a regional project inventory.
+      Derived only from how many other graded issues scored Moderate or higher. NUREG-2249 requires each
+      application to consider past, present and reasonably foreseeable actions at the specific site, which needs a regional project inventory.
     cost_delay:
       Moderate: "Possible expanded cumulative-effects scope; schedule effect not estimated."
       Large: "Possible expanded cumulative-effects analysis; schedule effect not estimated."
+
+  # ---- Non-resource issues: supplied by the applicant ----
+  - id: purpose_and_need
+    name: Purpose and Need
+    nrc_section: "1.3.3.2.3"
+    phase: Non-resource
+    applicant_provided: true
+    connectors: []
+    rules: []
+    evidence_needed: ["Must be described in the applicant's environmental report"]
+    expert_notes: "NUREG-2249: must be described in the environmental report for a given application. No public data source."
+    cost_delay: {}
+
+  - id: need_for_power
+    name: Need for Power
+    nrc_section: "1.3.3.2.3"
+    phase: Non-resource
+    applicant_provided: true
+    connectors: []
+    rules: []
+    evidence_needed: ["Must be described in the applicant's environmental report"]
+    expert_notes: "NUREG-2249: must be described in the environmental report for a given application. No public data source."
+    cost_delay: {}
+
+  - id: site_alternatives
+    name: Site Alternatives
+    nrc_section: "1.3.3.2.3"
+    phase: Non-resource
+    applicant_provided: true
+    connectors: []
+    rules: []
+    evidence_needed: ["Must be described in the applicant's environmental report"]
+    expert_notes: "NUREG-2249: must be described in the environmental report for a given application. No public data source."
+    cost_delay: {}
+
+  - id: energy_alternatives
+    name: Energy Alternatives
+    nrc_section: "1.3.3.2.3"
+    phase: Non-resource
+    applicant_provided: true
+    connectors: []
+    rules: []
+    evidence_needed: ["Must be described in the applicant's environmental report"]
+    expert_notes: "NUREG-2249: must be described in the environmental report for a given application. No public data source."
+    cost_delay: {}
+
+  - id: system_design_alternatives
+    name: System Design Alternatives
+    nrc_section: "1.3.3.2.3"
+    phase: Non-resource
+    applicant_provided: true
+    connectors: []
+    rules: []
+    evidence_needed: ["Must be described in the applicant's environmental report"]
+    expert_notes: "NUREG-2249: must be described in the environmental report for a given application. No public data source."
+    cost_delay: {}

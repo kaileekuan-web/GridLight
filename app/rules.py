@@ -10,6 +10,14 @@ from .models import Evidence, IssueResult
 
 LEVELS = ["Small", "Moderate", "Large"]
 NOT_ASSESSED = "Not assessed: data gap"
+STEP_ORDER = ["Data sufficient", "Fill data gap", "Full study"]
+
+
+def raise_to_floor(step: str, floor: str) -> str:
+    """Never report a step lower than `floor` (data covers only part of the issue)."""
+    if floor in STEP_ORDER and step in STEP_ORDER and STEP_ORDER.index(step) < STEP_ORDER.index(floor):
+        return floor
+    return step
 
 
 def _level_for(value: float, rule: dict[str, Any]) -> int:
@@ -33,7 +41,7 @@ def _finish(issue: dict[str, Any], cfg: dict[str, Any], level: int | None, ev_id
     else:
         grade = LEVELS[level]
         label = grade
-        step = cfg["next_step_by_grade"][grade]
+        step = raise_to_floor(cfg["next_step_by_grade"][grade], issue.get("min_next_step", ""))
         flag = (issue.get("cost_delay") or {}).get(grade, "")
     return IssueResult(
         issue_id=issue["id"], name=issue["name"], grade=grade, label=label, next_step=step,
@@ -41,6 +49,9 @@ def _finish(issue: dict[str, Any], cfg: dict[str, Any], level: int | None, ev_id
         triggers=triggers, data_gaps=gaps, uses_demo=demo,
         evidence_needed=list(issue.get("evidence_needed", [])),
         expert_notes=str(issue.get("expert_notes", "")).strip(), cost_delay_flag=flag,
+        nrc_section=str(issue.get("nrc_section", "")), phase=str(issue.get("phase", "")),
+        applicant_provided=bool(issue.get("applicant_provided")), min_next_step=issue.get("min_next_step", ""),
+        cost_delay=dict(issue.get("cost_delay") or {}),
     )
 
 
@@ -54,6 +65,10 @@ def grade_issue(issue: dict[str, Any], evidence: list[Evidence], cfg: dict[str, 
     gaps: list[str] = []
     demo = False
 
+    if issue.get("applicant_provided"):
+        gaps.append("Applicant-provided: must be described in the applicant's environmental report; no public data source")
+    elif not issue.get("rules"):
+        gaps.append("No automated rule or data source for this issue; expert evidence required")
     for e in relevant:
         if e.manual_required:
             gaps.append(f"{e.source}: manual evidence required")
@@ -87,7 +102,7 @@ def grade_derived(issue: dict[str, Any], others: list[IssueResult], cfg: dict[st
     trig = [f"{len(hits)} of {len(graded)} graded issues are {d['count_issues_at_least']} or higher "
             f"[moderate_at={d.get('moderate_at')}, large_at={d.get('large_at')}] -> {LEVELS[level]}"]
     trig += [f"  contributes: {r.name} = {r.grade}" for r in hits]
-    gaps = [f"{r.name}: not assessed" for r in others if r.grade is None]
+    gaps = [f"{r.name}: not assessed" for r in others if r.grade is None and not r.applicant_provided]
     return _finish(issue, cfg, level, ev_ids, trig, gaps, any(r.uses_demo for r in graded))
 
 

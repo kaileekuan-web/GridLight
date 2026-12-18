@@ -1,14 +1,16 @@
 {% extends "base.html" %}
 {% block title %}Site memo #{{ run.id }}{% endblock %}
-{% macro ev_item(e) %}
-<div class="evidence"><strong>{{ e.id }}</strong> · {{ e.source }}{% if e.is_demo %} <span class="badge demo">DEMO DATA</span>{% endif %}{% if e.manual_required %} <span class="badge gap">manual evidence required</span>{% endif %}<br>
+{% macro ev_item(e, used=True) %}
+<div class="evidence"><strong>{{ e.id }}</strong> · {{ e.source }}{% if e.is_demo %} <span class="badge demo">DEMO DATA</span>{% endif %}{% if e.manual_required %} <span class="badge gap">manual evidence required</span>{% endif %}{% if not used %} <span class="small">(context, not used for grading)</span>{% endif %}<br>
 {{ e.summary }}<br><span class="small">Retrieved {{ e.retrieved_at }} · <a href="{{ e.url }}">{{ e.url }}</a></span></div>
 {% endmacro %}
 {% block body %}
-{% if run.status != 'approved' %}<div class="watermark">DRAFT</div>{% endif %}
+{% set approved = run.status == 'approved' %}
+{% if not approved %}<div class="watermark">DRAFT</div>{% endif %}
 <h1>Site Environmental Screening Memo</h1>
-{% if run.status == 'approved' %}
-<div class="banner ok"><strong>Approved</strong> by {{ run.reviewer }} on {{ run.approved_at }}.{% if run.comments %} Reviewer comments: {{ run.comments }}{% endif %}</div>
+{% if approved %}
+<div class="banner ok"><strong>Approved</strong> by {{ run.reviewer }} on {{ run.approved_at }}.{% if run.comments %} Reviewer comments: {{ run.comments }}{% endif %}<br>
+<span class="small">Locked. Integrity hash (SHA-256 of memo, overrides and comments): {{ run.content_hash }}</span></div>
 {% else %}
 <div class="banner"><strong>DRAFT. Not expert-reviewed.</strong> Grades come from placeholder thresholds and are not final until a reviewer approves this memo.</div>
 {% endif %}
@@ -16,9 +18,9 @@
 
 <h2>1. Site summary</h2>
 <div class="panel">
-Memo #{{ run.id }} · generated {{ memo.generated_at }}<br>
+Memo #{{ run.id }} · generated {{ memo.generated_at }} · grading config v{{ memo.config_version }}<br>
 Location: <strong>{{ memo.site.lat }}, {{ memo.site.lon }}</strong> · search radius <strong>{{ memo.site.radius_km }} km</strong>{% if site %} · saved site “{{ site.name }}”{% endif %}<br>
-Result: {{ memo.counts.Small }} Small · {{ memo.counts.Moderate }} Moderate · {{ memo.counts.Large }} Large · {{ memo.counts['Not assessed'] }} not assessed
+Final result: {{ counts.Small }} Small · {{ counts.Moderate }} Moderate · {{ counts.Large }} Large · {{ counts['Not assessed'] }} not assessed
 </div>
 <div id="minimap"></div>
 
@@ -30,42 +32,66 @@ Result: {{ memo.counts.Small }} Small · {{ memo.counts.Moderate }} Moderate · 
 {% if diff.removed_evidence %}<p><strong>No longer present</strong></p><ul class="plain">{% for e in diff.removed_evidence %}<li>{{ e.source }}: {{ e.summary }}</li>{% endfor %}</ul>{% endif %}
 {% endif %}{% endif %}
 
-<h2>2. Issue table</h2>
-<table><tr><th>Issue</th><th>Grade</th><th>Next step</th><th>Evidence</th></tr>
-{% for i in memo.issues %}<tr><td>{{ i.name }}</td>
+<h2>2. Issue table <span class="small">(NUREG-2249 Category 2 issues)</span></h2>
+<table><tr><th>Issue</th><th>Tool grade</th><th>Final grade</th><th>Next step</th><th>Evidence</th></tr>
+{% for i in issues %}<tr id="issue-{{ i.issue_id }}"><td>{{ i.name }} <span class="small">§{{ i.nrc_section }} · {{ i.phase }}</span></td>
 <td>{% if i.grade %}<span class="badge {{ i.grade }}">{{ i.grade }}</span>{% else %}<span class="badge gap">{{ i.label }}</span>{% endif %}{% if i.uses_demo %} <span class="badge demo">DEMO DATA</span>{% endif %}</td>
-<td>{{ i.next_step }}</td><td>{{ i.evidence_ids | join(', ') if i.evidence_ids else '—' }}</td></tr>{% endfor %}
+<td>{% if i.override %}<span class="badge {{ i.final_grade }}">{{ i.final_grade }}</span> <span class="small">reviewer</span>{% elif i.final_grade %}<span class="badge {{ i.final_grade }}">{{ i.final_grade }}</span>{% else %}<span class="badge gap">{{ i.final_label }}</span>{% endif %}</td>
+<td>{{ i.final_next_step }}</td><td>{{ i.evidence_ids | join(', ') if i.evidence_ids else '—' }}</td></tr>{% endfor %}
 </table>
-<p class="small">Grades and next steps use PLACEHOLDER thresholds pending expert review (see issues.yaml).</p>
+<p class="small">Grades, thresholds and next steps are PLACEHOLDERS pending expert review. A reviewer override changes the final grade only; it does not recompute the derived Cumulative Impacts issue.</p>
 
 <h2>3. Evidence by issue</h2>
-{% for i in memo.issues %}
-<h3>{{ i.name }} — {{ i.label }}</h3>
+{% for i in issues %}{% if not i.applicant_provided %}
+<h3>{{ i.name }} <span class="small">§{{ i.nrc_section }}</span> — {{ i.final_label }}</h3>
+{% if i.override %}<div class="banner ok"><strong>Reviewer override:</strong> {{ i.override.grade }} by {{ i.override.reviewer }} ({{ i.override.created_at }}). Tool grade was {{ i.label }}.<br>Reason: {{ i.override.reason }}</div>{% endif %}
 {% if i.triggers %}<p class="small"><strong>Rule trace</strong></p><ul class="plain small">{% for t in i.triggers %}<li>{{ t }}</li>{% endfor %}</ul>{% endif %}
 {% for eid in i.evidence_ids %}{{ ev_item(ev[eid]) }}{% endfor %}
 {% set extra = i.related_evidence_ids | reject('in', i.evidence_ids) | list %}
-{% if extra %}<p class="small">Related evidence not used for grading:</p>{% for eid in extra %}{{ ev_item(ev[eid]) }}{% endfor %}{% endif %}
+{% for eid in extra %}{{ ev_item(ev[eid], False) }}{% endfor %}
 {% if not i.evidence_ids and not extra %}<p class="small">No evidence retrieved.</p>{% endif %}
+{% for g in i.data_gaps %}<p class="small">Gap: {{ g }}</p>{% endfor %}
 <p class="small"><strong>Expert notes:</strong> {{ i.expert_notes }}</p>
-{% endfor %}
+{% for c in comments if c.issue_id == i.issue_id %}<div class="evidence"><strong>{{ c.author }}</strong> <span class="small">{{ c.created_at }}</span><br>{{ c.body }}</div>{% endfor %}
+{% if user and not approved %}
+<details class="noprint"><summary>Review this issue</summary>
+<form method="post" action="/memo/{{ run.id }}/override" class="inline panel">
+<input type="hidden" name="issue_id" value="{{ i.issue_id }}">
+<label>Override grade<select name="grade">{% for g in grades %}<option>{{ g }}</option>{% endfor %}</select></label>
+<label style="flex:1">Reason (required)<input name="reason" required minlength="10"></label><button>Override</button></form>
+<form method="post" action="/memo/{{ run.id }}/comment" class="inline panel">
+<input type="hidden" name="issue_id" value="{{ i.issue_id }}">
+<label style="flex:1">Comment<input name="body" required></label><button class="secondary">Add comment</button></form></details>
+{% endif %}
+{% endif %}{% endfor %}
+{% set ap = issues | selectattr('applicant_provided') | list %}
+{% if ap %}<h3>Applicant-provided issues</h3><p>These Category 2 issues must be described in the applicant's environmental report; no public data applies: {{ ap | map(attribute='name') | join(', ') }}. Status: Not assessed: data gap.</p>{% endif %}
 
 <h2>4. Data gaps</h2>
 {% if memo.data_gaps %}<ul class="plain">{% for g in memo.data_gaps %}<li>{{ g }}</li>{% endfor %}</ul>{% else %}<p>No automated data gaps detected.</p>{% endif %}
-<p class="small"><strong>Evidence an expert still needs (all issues):</strong></p>
-<ul class="plain small">{% for i in memo.issues %}{% for n in i.evidence_needed %}<li>{{ i.name }}: {{ n }}</li>{% endfor %}{% endfor %}</ul>
+<p class="small"><strong>Evidence an expert still needs:</strong></p>
+<ul class="plain small">{% for i in issues if not i.applicant_provided %}{% for n in i.evidence_needed %}<li>{{ i.name }}: {{ n }}</li>{% endfor %}{% endfor %}</ul>
 
 <h2>5. Cost and delay flags</h2>
-{% if memo.cost_delay_flags %}<table><tr><th>Issue</th><th>Grade</th><th>Flag</th></tr>
-{% for f in memo.cost_delay_flags %}<tr><td>{{ f.issue }}</td><td>{{ f.grade }}</td><td>{{ f.flag }} Next step: {{ f.next_step }}.</td></tr>{% endfor %}</table>
+{% if flags %}<table><tr><th>Issue</th><th>Final grade</th><th>Flag</th></tr>
+{% for f in flags %}<tr><td>{{ f.name }}</td><td>{{ f.final_grade }}</td><td>{{ f.final_flag }} Next step: {{ f.final_next_step }}.</td></tr>{% endfor %}</table>
 <p class="small">Qualitative flags only. No cost or schedule figures are estimated.</p>
 {% else %}<p>No flags raised (no issue graded Moderate or Large).</p>{% endif %}
 
-{% if run.status != 'approved' %}
+<h2>6. Review record</h2>
+{% for c in comments if not c.issue_id %}<div class="evidence"><strong>{{ c.author }}</strong> <span class="small">{{ c.created_at }}</span><br>{{ c.body }}</div>{% endfor %}
+<table><tr><th>Time (UTC)</th><th>Actor</th><th>Action</th><th>Detail</th></tr>
+{% for a in audit %}<tr><td>{{ a.ts }}</td><td>{{ a.actor }}</td><td>{{ a.action }}</td><td>{{ a.detail }}</td></tr>{% endfor %}</table>
+
+{% if not approved %}
 <div class="panel noprint"><h3>Expert review</h3>
+{% if user %}
+<form method="post" action="/memo/{{ run.id }}/comment" class="inline"><label style="flex:1">General comment<input name="body" required></label><button class="secondary">Add comment</button></form><br>
 <form method="post" action="/memo/{{ run.id }}/approve" class="inline">
-<label>Reviewer name<input name="reviewer" required></label>
-<label style="flex:1">Comments<input name="comments"></label>
-<button>Approve memo</button></form></div>
+<label style="flex:1">Approval comments<input name="comments"></label>
+<button onclick="return confirm('Approve this memo as {{ user.display_name }}? It will be locked.')">Approve memo as {{ user.display_name }}</button></form>
+{% else %}<p><a href="/login?next=/memo/{{ run.id }}">Log in as a reviewer</a> to override grades, comment and approve.</p>{% endif %}
+</div>
 {% endif %}
 {% if not run.site_id %}
 <div class="panel noprint"><form method="post" action="/memo/{{ run.id }}/save-site" class="inline">
@@ -73,9 +99,9 @@ Result: {{ memo.counts.Small }} Small · {{ memo.counts.Moderate }} Moderate · 
 {% else %}
 <div class="panel noprint"><form method="post" action="/sites/{{ run.site_id }}/rerun"><button class="secondary">Re-run this site</button></form></div>
 {% endif %}
-<p class="noprint"><button class="secondary" onclick="window.print()">Print / save as PDF</button></p>
+<p class="noprint"><a class="btn" href="/memo/{{ run.id }}/pdf">Download PDF</a> <button class="secondary" onclick="window.print()">Print</button></p>
 
-<p class="disclaimer">{{ memo.disclaimer }}{% if run.status != 'approved' %} Not expert-reviewed.{% endif %}</p>
+<p class="disclaimer">{{ memo.disclaimer }}{% if not approved %} Not expert-reviewed.{% endif %}</p>
 {% endblock %}
 {% block scripts %}
 <script>

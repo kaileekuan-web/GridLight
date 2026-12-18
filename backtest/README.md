@@ -19,4 +19,4 @@ Compares GridLight's grades to an answer key of NRC findings. **No data is inclu
 - Issues we leave "Not assessed: data gap" are excluded from the rate and counted separately.
 - Set the target in `config.yaml` → `backtest.target_agreement_rate` (a fraction, e.g. `0.8`). It ships unset.
 - Rows that used DEMO DATA trigger a warning and should not be counted as a valid backtest.
-- Note that the seed issue list is not the NRC's 17 Category 2 issues, so only rows whose `issue_id` matches `issues.yaml` can be compared.
+- `issue_id` must match an id in `issues.yaml` (the 17 NUREG-2249 Category 2 issues). Category 2 issues have no NRC SMALL/MODERATE/LARGE finding in the GEIS itself ("Undetermined"); use project-specific findings, such as those in a site's supplemental EIS, and cite them in `source`.

@@ -13,6 +13,9 @@ _DEMO_METRICS: dict[str, dict[str, float]] = {
     "nwi": {"wetland_feature_count": 40, "wetland_acres": 60.0, "water_acres": 20.0, "estuarine_marine_acres": 10.0},
     "fema_nfhl": {"site_in_sfha": 0, "site_coastal_zone": 0, "sfha_features_in_radius": 3},
     "critical_habitat": {"units_in_radius": 1, "species_in_radius": 1, "site_inside_unit": 0},
+    "epa_attains": {"assessed_units_in_radius": 6, "impaired_units_in_radius": 2, "on_303d_list_in_radius": 2},
+    "nps_nrhp": {"nrhp_listed_in_radius": 3, "nhl_in_radius": 0, "site_inside_boundary": 0},
+    "noaa_efh": {"efh_features_in_radius": 4, "efh_groups_in_radius": 4, "hapc_features_in_radius": 0, "site_in_efh": 0},
 }
 
 

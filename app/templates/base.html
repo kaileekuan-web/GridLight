@@ -8,7 +8,11 @@
 <link rel="stylesheet" href="/static/style.css">
 </head><body>
 <header class="top"><p class="brand">GridLight <span style="font-weight:400">Site Memo</span></p>
-<nav><a href="/">New memo</a><a href="/sites">Saved sites</a></nav></header>
+<nav><a href="/">New memo</a><a href="/sites">Saved sites</a>
+{% if user %}{% if user.role == 'admin' %}<a href="/admin">Admin</a><a href="/admin/config">Thresholds</a>{% endif %}
+<span style="margin-left:18px">{{ user.display_name }} ({{ user.role }})</span>
+<form method="post" action="/logout" style="display:inline"><button class="secondary" style="padding:2px 10px;margin-left:10px">Log out</button></form>
+{% else %}<a href="/login">Reviewer log in</a>{% endif %}</nav></header>
 <main>{% block body %}{% endblock %}</main>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 {% block scripts %}{% endblock %}
