@@ -5,3 +5,5 @@ data/
 .env
 *.db
 GridLight-main.zip
+
+corpus/raw/
