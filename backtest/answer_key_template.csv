@@ -1,1 +1,1 @@
-site_name,lat,lon,radius_km,issue_id,nrc_finding,source
+site_name,lat,lon,radius_km,issue_id,nrc_finding,source,page,driver,crosswalk_note,grader

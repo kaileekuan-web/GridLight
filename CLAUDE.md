@@ -16,7 +16,7 @@ export GRIDLIGHT_ADMIN_USER=admin GRIDLIGHT_ADMIN_PASSWORD='...'   # first admin
 uvicorn app.main:app --reload                                      # http://localhost:8000
 GRIDLIGHT_FORCE_DEMO=1 uvicorn app.main:app --reload               # offline: labeled DEMO DATA, no live APIs
 python -m pytest -q                                                          # no network needed (fixtures + fake connectors)
-pytest tests/test_rules.py::test_no_evidence_is_never_graded -q                           # single test
+python -m pytest tests/test_rules.py::test_no_evidence_is_never_graded -q                           # single test
 python -m backtest.run_backtest                                    # needs backtest/answer_key.csv (none shipped)
 ```
 
